@@ -1,0 +1,56 @@
+# #from typing import Any
+# import seabreeze
+# seabreeze.use('pyseabreeze')
+# from seabreeze.spectrometers import Spectrometer
+import matplotlib.pyplot as plt
+
+
+# spec1 = Spectrometer.from_serial_number('FLMS13192')
+
+# import seabreeze
+# seabreeze.use('pyseabreeze')
+# from seabreeze.spectrometers import list_devices, Spectrometer
+# # Spectrometer.close(spec1)
+
+# devices = list_devices()
+
+import pandas as pd
+import numpy as np
+import seabreeze
+seabreeze.use('cseabreeze')
+from seabreeze.spectrometers import list_devices, Spectrometer
+
+spec = Spectrometer.from_serial_number('FLMS13192')
+Spectrometer.close(spec)
+
+from seabreeze.spectrometers import Spectrometer
+spec = Spectrometer.from_first_available()
+print(spec)
+
+# Solvent Absorbance Spectrum
+
+file_path = "C:/Users/Kudakwashe/Desktop/JN79B" 
+#change the name here for each sample
+name = 'mecn_blank'
+
+# spec2 = Spectrometer.from_serial_number('FLMS16051')#('USB2+H05739')#
+spec.integration_time_micros(5000)
+
+fiber_only = pd.read_csv("C:/Users/Kudakwashe/Desktop/JN79B/absorption_dark.csv")
+fiber_intensity = fiber_only.intensities
+
+wavelngt=[]
+inte=[]
+for i in range(50):
+	inte.append(spec.intensities(correct_nonlinearity=True)- fiber_intensity)
+	wavelngt.append(spec.wavelengths())
+wvl = np.mean(wavelngt, axis=0) #spec.wavelengths()
+ints = np.mean(inte, axis=0) #spec.intensities(correct_nonlinearity=True,correct_dark_counts = True)
+
+dataset=pd.concat([pd.DataFrame(wvl, columns=['wavelength']),
+    pd.DataFrame(ints, columns=['intensities'])], axis=1) 
+ 
+dataset.to_csv(f"{file_path}/{name}.csv", index=None)
+
+fig = plt.plot(wvl, ints)
+plt.show()

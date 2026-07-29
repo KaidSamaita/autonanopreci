@@ -1,0 +1,80 @@
+# #from typing import Any
+# import seabreeze
+# seabreeze.use('pyseabreeze')
+# from seabreeze.spectrometers import Spectrometer
+import matplotlib.pyplot as plt
+
+
+# spec1 = Spectrometer.from_serial_number('FLMS13192')
+
+# import seabreeze
+# seabreeze.use('pyseabreeze')
+# from seabreeze.spectrometers import list_devices, Spectrometer
+# # Spectrometer.close(spec1)
+
+# devices = list_devices()
+
+import pandas as pd
+import numpy as np
+import seabreeze
+seabreeze.use('cseabreeze')
+from seabreeze.spectrometers import list_devices, Spectrometer
+
+spec = Spectrometer.from_serial_number('FLMS13192')
+Spectrometer.close(spec)
+
+from seabreeze.spectrometers import Spectrometer
+spec = Spectrometer.from_first_available()
+print(spec)
+
+# # # #Absorption spectrum
+
+intTime = 5000
+numScans = 50
+name = "00Solv"
+file_path = "C:/Users/Kudakwashe/Desktop/JN79B"
+
+fiber_only = pd.read_csv("C:/Users/Kudakwashe/Desktop/JN79B/absorption_dark.csv")
+fiber_intensity = fiber_only.intensities
+solvent = pd.read_csv(f"{file_path}/mecn_blank.csv")
+
+spec.integration_time_micros(intTime)
+
+wavelngt=[]
+inte=[]
+for i in range(numScans):
+	inte.append(spec.intensities(correct_nonlinearity=True)- fiber_intensity)
+	wavelngt.append(spec.wavelengths())
+	
+wvl = np.mean(wavelngt, axis=0) #spec.wavelengths()
+ints = np.mean(inte, axis=0) #spec.intensities(correct_nonlinearity=True,correct_dark_counts = True)
+ints2 = np.array(ints)
+## FOR TRANSMISSION
+ints= ints/solvent.intensities
+ints = np.array(ints)
+## FOR ABSORBANCE
+ints1 = []
+for i in range(len(ints)):
+    temp = ints[i]
+    if temp > 0:
+        ints1.append(-np.log10(temp))
+    else:
+        ints1.append(0)
+ints1 = np.array(ints1)
+# print(ints1)
+ints1 = np.nan_to_num(ints1, nan=0, neginf=0)
+
+# spec = Spectrum1D(spectral_axis=wavelengths* u.Unit('nm'), flux=intensities* u.Unit('A') )
+# spec_bsmooth = box_smooth(spec, width=10).flux
+# ints = spec_bsmooth  #ints #- fiber_intensity
+
+dataset=pd.concat([pd.DataFrame(wvl, columns=['wavelength']),
+    pd.DataFrame(ints, columns=['Transm']),pd.DataFrame(ints1, columns=['Abs']),pd.DataFrame(ints2, columns=['Raw'])], axis=1) 
+
+absorbance=pd.concat([pd.DataFrame(ints1, columns=['Abs'])], axis=1) 
+
+dataset.to_csv(f"{file_path}/{name}_{intTime}_{numScans}.csv", index=None)
+absorbance.to_csv(f"{file_path}/{name}_absorbance.csv", index=None)
+
+fig = plt.plot(wvl, ints1)
+plt.show()
